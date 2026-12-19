@@ -2,6 +2,8 @@
 
 Ein Side-Scroller für Tablet, Handy und PC: Johanni reitet auf dem Einhorn Glacier, sammelt Sterne, zaubert gegen Trolle und Drachen und besiegt am Ende den Drachenkönig.
 
+**Glaciers Stall:** Alle gesammelten Sterne kommen in die Sparbüchse. Im Stall kauft man damit neue Farben für Mähne, Horn und Johannis Umhang, eine andere Glitzerspur, Schmuck (Schleife, Blumenkranz, Krone) und Flügel. Vor dem Kauf kann man alles anprobieren.
+
 **Spielen:** https://sternenreiter2026.github.io/Johanni/
 
 ## Installieren als App

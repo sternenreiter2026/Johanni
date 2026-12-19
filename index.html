@@ -129,7 +129,7 @@
         const ctx = canvas.getContext('2d');
 
         // Bei jeder Änderung hochzählen – steht klein unten rechts im Hauptmenü
-        const SPIEL_VERSION = '3.7 (15 Sterne pro Level)';
+        const SPIEL_VERSION = '3.8 (Glaciers Stall)';
 
         // Ältere Browser (z. B. Firefox auf Fire-Tablets) kennen roundRect noch nicht.
         // Ohne diese Ergänzung bricht das Zeichnen der Knöpfe ab.
@@ -219,7 +219,7 @@
         let absturzGrund = 'wolke';
         let spielRahmen = 0;
         
-        let zustand = 'menue';   // menue, bestenliste, spiel, pause, gameover, sieg, tschuess
+        let zustand = 'menue';   // menue, stall, bestenliste, spiel, pause, gameover, sieg, tschuess
         let unverwundbarTimer = 0;
         
         // FIX 1: dt wird jetzt jeden Frame aus der echten Zeit berechnet,
@@ -424,6 +424,7 @@
         function inBestenlisteEintragen(sieg) {
             neuerRekord = false;
             letzterPlatz = 0;
+            sterneInSparbuechse(score);
             if (score <= 0) return;
             const bisherBester = bestenliste[0];
             const eintrag = { sterne: score, level: level, sieg: sieg, zeit: spielZeit, datum: new Date().toISOString() };
@@ -1252,24 +1253,27 @@
             }
 
             // Pose wählen: am Boden Galopp-Zyklus, beim Steigen Sprung, beim Fallen gestreckt
-            let bild, wippen = 0;
+            let pose, wippen = 0;
             if (boden) {
                 const schritt = Math.floor(t * 9) % 2;
-                bild = schritt === 0 ? glacierBilder.trab : glacierBilder.galopp;
+                pose = schritt === 0 ? 'trab' : 'galopp';
                 wippen = -Math.abs(Math.sin(t * 9 * Math.PI / 2)) * 3;
             } else if (zustand === 'spiel') {
-                bild = einhorn.velocity < 60 ? glacierBilder.spring : glacierBilder.galopp;
+                pose = einhorn.velocity < 60 ? 'spring' : 'galopp';
                 wippen = Math.sin(t * 9) * 1.5;
             } else {
-                bild = Math.sin(t * 3) > 0 ? glacierBilder.spring : glacierBilder.galopp;
+                pose = Math.sin(t * 3) > 0 ? 'spring' : 'galopp';
                 wippen = Math.sin(t * 9) * 1.5;
             }
+            const bild = glacierBilder[pose];
             const b = bild.width * GLACIER_MASSSTAB;
             const h = bild.height * GLACIER_MASSSTAB;
             // rechte Kante (Kopf) bleibt an derselben Stelle, Hufe am Boden auf gleicher Höhe
             const links = 54 - b;
             const oben = boden ? 28 - h + wippen : -h * 0.6 + wippen;
-            ctx.drawImage(bild, links, oben, b, h);
+            zeichneGlacierFluegel(pose, links, oben, GLACIER_MASSSTAB, t);
+            ctx.drawImage(gestaltetesBild(pose), links, oben, b, h);
+            zeichneGlacierSchmuck(pose, links, oben, GLACIER_MASSSTAB);
 
             // Funkeln am Horn
             const funkeln = 0.5 + 0.5 * Math.sin(t * 4);
@@ -1290,6 +1294,501 @@
                         r: 3 + Math.random() * 3, form: 'kreis', schwere: 60
                     });
                 }
+            }
+        }
+
+
+        // ===== GLACIERS STALL: GESTALTEN & FREISCHALTEN =====
+        // Gesammelte Sterne wandern nach jedem Spiel in die Sparbüchse.
+        // Im Stall kann Johanni damit Farben und Schmuck kaufen und anziehen.
+        // Masken: rot = Mähne & Schweif, grün = Horn, blau = Umhang & Sattel
+        const GLACIER_MASKEN = {"spring": "data:image/png;base64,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", "galopp": "data:image/png;base64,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", "trab": "data:image/png;base64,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"};
+        const glacierMasken = {};
+        ['spring', 'galopp', 'trab'].forEach(n => {
+            glacierMasken[n] = new Image();
+            glacierMasken[n].onload = () => { gestaltCache = {}; };
+            glacierMasken[n].src = GLACIER_MASKEN[n];
+        });
+
+        // r = Regenbogen, sonst feste Farbe
+        const STALL_KATEGORIEN = [
+            { id: 'maehne', name: 'Mähne', teile: [
+                { id: 'original', name: 'Pastell', preis: 0, farbe: '#d8d0f0' },
+                { id: 'rosa', name: 'Rosa', preis: 30, farbe: '#ff8cc8' },
+                { id: 'himmel', name: 'Himmelblau', preis: 30, farbe: '#6cc4ff' },
+                { id: 'mint', name: 'Mint', preis: 40, farbe: '#6ee8b8' },
+                { id: 'lila', name: 'Lila', preis: 40, farbe: '#b07cff' },
+                { id: 'gold', name: 'Gold', preis: 80, farbe: '#ffc93c' },
+                { id: 'regenbogen', name: 'Regenbogen', preis: 150, farbe: 'r' }
+            ]},
+            { id: 'horn', name: 'Horn', teile: [
+                { id: 'original', name: 'Gold', preis: 0, farbe: '#e8c070' },
+                { id: 'silber', name: 'Silber', preis: 30, farbe: '#d6dde8' },
+                { id: 'rosa', name: 'Rosa', preis: 40, farbe: '#ff9ad0' },
+                { id: 'kristall', name: 'Kristall', preis: 60, farbe: '#a8f0ff' },
+                { id: 'regenbogen', name: 'Regenbogen', preis: 100, farbe: 'r' }
+            ]},
+            { id: 'umhang', name: 'Umhang', teile: [
+                { id: 'original', name: 'Türkis', preis: 0, farbe: '#2a8a8e' },
+                { id: 'rot', name: 'Rot', preis: 30, farbe: '#d83a4a' },
+                { id: 'rosa', name: 'Rosa', preis: 30, farbe: '#e868a8' },
+                { id: 'lila', name: 'Lila', preis: 30, farbe: '#8a54d0' },
+                { id: 'blau', name: 'Königsblau', preis: 30, farbe: '#3a5ad8' },
+                { id: 'gold', name: 'Gold', preis: 60, farbe: '#e0a82a' }
+            ]},
+            { id: 'spur', name: 'Spur', teile: [
+                { id: 'original', name: 'Feenstaub', preis: 0, farben: ['#ffffff', '#ffd6ef', '#d8c8ff', '#c8f0ff'] },
+                { id: 'gold', name: 'Goldstaub', preis: 30, farben: ['#ffe14d', '#fff6b0', '#ffd34d', '#ffffff'] },
+                { id: 'eis', name: 'Eiskristalle', preis: 40, farben: ['#bff4ff', '#7fd8ff', '#ffffff'] },
+                { id: 'herzen', name: 'Herzchen', preis: 50, farben: ['#ff6a9a'], form: 'herz' },
+                { id: 'regenbogen', name: 'Regenbogen', preis: 80, farben: 'r' }
+            ]},
+            { id: 'schmuck', name: 'Schmuck', teile: [
+                { id: 'keiner', name: 'Ohne', preis: 0 },
+                { id: 'schleife', name: 'Schleife', preis: 40 },
+                { id: 'blumen', name: 'Blumenkranz', preis: 60 },
+                { id: 'krone', name: 'Krone', preis: 120 }
+            ]},
+            { id: 'fluegel', name: 'Flügel', teile: [
+                { id: 'keine', name: 'Ohne', preis: 0 },
+                { id: 'fee', name: 'Feenflügel', preis: 100 },
+                { id: 'engel', name: 'Engelsflügel', preis: 150 },
+                { id: 'regenbogen', name: 'Regenbogen', preis: 200 }
+            ]}
+        ];
+        function stallTeil(kat, id) {
+            const k = STALL_KATEGORIEN.find(k => k.id === kat);
+            return k.teile.find(t => t.id === id) || k.teile[0];
+        }
+
+        // Spielstand des Stalls laden. Beim ersten Mal gibt es als Startguthaben
+        // die Sterne aus der Bestenliste.
+        let stall = null;
+        try { stall = JSON.parse(localStorage.getItem('jg-stall') || 'null'); } catch (e) {}
+        if (!stall || typeof stall !== 'object') {
+            stall = { sterne: bestenliste.reduce((s, e) => s + (e.sterne || 0), 0), besitz: [], aktiv: {} };
+            try { localStorage.setItem('jg-stall', JSON.stringify(stall)); } catch (e) {}
+        }
+        if (!Array.isArray(stall.besitz)) stall.besitz = [];
+        if (!stall.aktiv || typeof stall.aktiv !== 'object') stall.aktiv = {};
+        stall.sterne = Math.max(0, Math.floor(stall.sterne || 0));
+        STALL_KATEGORIEN.forEach(k => { if (!stall.aktiv[k.id]) stall.aktiv[k.id] = k.teile[0].id; });
+        function stallSpeichern() {
+            try { localStorage.setItem('jg-stall', JSON.stringify(stall)); } catch (e) {}
+        }
+        function besitztTeil(kat, id) {
+            return stallTeil(kat, id).preis === 0 || stall.besitz.includes(kat + ':' + id);
+        }
+        let letzteSparSterne = 0;
+        function sterneInSparbuechse(anzahl) {
+            letzteSparSterne = anzahl;
+            if (anzahl <= 0) return;
+            stall.sterne += anzahl;
+            stallSpeichern();
+        }
+
+        // Was gerade gezeigt wird: im Stall die Anprobe, sonst das Angezogene
+        let stallAnprobe = null;   // { kat, id } oder null
+        function sichtbar(kat) {
+            if (zustand === 'stall' && stallAnprobe && stallAnprobe.kat === kat) return stallAnprobe.id;
+            return stall.aktiv[kat];
+        }
+
+        // ---- Umfärben der Bilder ----
+        let gestaltCache = {};
+        function hexRgb(hex) {
+            const n = parseInt(hex.slice(1), 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+        function hslRgb(h, s, l) {
+            const a = s * Math.min(l, 1 - l);
+            const f = n => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+            return [f(0), f(8), f(4)];
+        }
+        function gestaltetesBild(pose) {
+            const roh = glacierBilder[pose];
+            const maske = glacierMasken[pose];
+            const m = sichtbar('maehne'), h = sichtbar('horn'), u = sichtbar('umhang');
+            if (m === 'original' && h === 'original' && u === 'original') return roh;
+            if (!maske.complete || !maske.naturalWidth || !roh.complete || !roh.naturalWidth) return roh;
+            const schluessel = pose + '|' + m + '|' + h + '|' + u;
+            if (gestaltCache[schluessel]) return gestaltCache[schluessel];
+            try {
+                const b = roh.naturalWidth, hh = roh.naturalHeight;
+                const c = document.createElement('canvas');
+                c.width = b; c.height = hh;
+                const cx = c.getContext('2d');
+                cx.drawImage(maske, 0, 0);
+                const md = cx.getImageData(0, 0, b, hh).data;
+                cx.clearRect(0, 0, b, hh);
+                cx.drawImage(roh, 0, 0);
+                const bild = cx.getImageData(0, 0, b, hh);
+                const d = bild.data;
+                const ziele = [
+                    { kanal: 0, teil: stallTeil('maehne', m), staerke: 1.0 },
+                    { kanal: 1, teil: stallTeil('horn', h), staerke: 1.0 },
+                    { kanal: 2, teil: stallTeil('umhang', u), staerke: 1.0 }
+                ];
+                ziele.forEach(z => {
+                    if (z.teil.preis === 0) return;
+                    // mittlere Helligkeit des Bereichs, damit Licht und Schatten erhalten bleiben
+                    let summe = 0, anzahl = 0;
+                    for (let i = 0; i < d.length; i += 4) {
+                        if (md[i + z.kanal] > 127 && d[i + 3] > 20) {
+                            summe += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; anzahl++;
+                        }
+                    }
+                    if (!anzahl) return;
+                    const mittel = summe / anzahl;
+                    const fest = z.teil.farbe === 'r' ? null : hexRgb(z.teil.farbe);
+                    for (let i = 0; i < d.length; i += 4) {
+                        if (md[i + z.kanal] <= 127 || d[i + 3] <= 20) continue;
+                        const lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+                        let ziel = fest;
+                        if (!ziel) {
+                            const p = i / 4, x = p % b, y = (p - x) / b;
+                            ziel = hslRgb(((x * 1.1 + y * 0.9) * 1.3) % 360, 0.85, 0.62);
+                        }
+                        const f = lum / mittel;
+                        // Lichter werden zur Farbe heller, Schatten dunkler
+                        for (let k = 0; k < 3; k++) {
+                            let v = ziel[k] * f;
+                            if (f > 1) v += (255 - ziel[k]) * (f - 1) * 0.9;
+                            d[i + k] = Math.max(0, Math.min(255, v));
+                        }
+                    }
+                });
+                cx.putImageData(bild, 0, 0);
+                gestaltCache[schluessel] = c;
+                return c;
+            } catch (e) {
+                return roh;
+            }
+        }
+
+        // ---- Schmuck & Flügel (in Bildkoordinaten der jeweiligen Pose) ----
+        const SCHMUCK_PUNKTE = {
+            //        Kopf (zwischen den Ohren)  Schweifansatz   Rücken (Flügelansatz)
+            spring: { kopf: [272, 48, -0.35], schweif: [102, 114], ruecken: [196, 112] },
+            galopp: { kopf: [300, 73, -0.2], schweif: [120, 124], ruecken: [238, 126] },
+            trab:   { kopf: [276, 57, -0.25], schweif: [102, 118], ruecken: [218, 116] }
+        };
+
+        function zeichneSchleife(x, y, s) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            ctx.fillStyle = '#ff5c9d';
+            ctx.strokeStyle = '#a3215a';
+            ctx.lineWidth = 1.5;
+            for (const seite of [-1, 1]) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(seite * 14, -14, seite * 18, -4);
+                ctx.quadraticCurveTo(seite * 20, 6, 0, 0);
+                ctx.fill(); ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(seite * 8, 16);
+                ctx.lineTo(seite * 3, 14);
+                ctx.closePath();
+                ctx.fill(); ctx.stroke();
+            }
+            ctx.fillStyle = '#ffb3d1';
+            ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.restore();
+        }
+
+        function zeichneBlumenkranz(x, y, s, drehung) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(drehung);
+            ctx.scale(s, s);
+            ctx.strokeStyle = '#4d9a3c';
+            ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(0, 0, 20, 7, 0, Math.PI * 0.95, Math.PI * 2.05); ctx.stroke();
+            const farben = ['#ff7ab6', '#ffd84d', '#ffffff', '#9fd0ff', '#ff7ab6'];
+            for (let i = 0; i < 5; i++) {
+                const w = Math.PI + (i + 0.5) / 5 * Math.PI;
+                const bx = Math.cos(w) * 20, by = Math.sin(w) * 7;
+                ctx.fillStyle = farben[i];
+                for (let j = 0; j < 5; j++) {
+                    const a = j / 5 * Math.PI * 2;
+                    ctx.beginPath(); ctx.arc(bx + Math.cos(a) * 3.4, by + Math.sin(a) * 3.4, 2.8, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.fillStyle = '#ffb300';
+                ctx.beginPath(); ctx.arc(bx, by, 2, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function zeichneFluegel(art, x, y, s, t) {
+            const schlag = Math.sin(t * (zustand === 'spiel' ? 10 : 4));
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            ctx.rotate(0.6 + schlag * 0.22);
+            if (art === 'fee') {
+                ctx.globalAlpha *= 0.8;
+                for (const [r, rx, ry, farbe] of [[0.25, 25, 11, '#ffc4ec'], [-0.35, 18, 8, '#c8e8ff']]) {
+                    ctx.save();
+                    ctx.rotate(r);
+                    const g = ctx.createRadialGradient(-rx * 0.6, 0, 2, -rx * 0.6, 0, rx);
+                    g.addColorStop(0, '#ffffff');
+                    g.addColorStop(1, farbe);
+                    ctx.fillStyle = g;
+                    ctx.strokeStyle = 'rgba(160, 110, 200, 0.8)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.ellipse(-rx, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                    ctx.restore();
+                }
+            } else {
+                // Federflügel: Engel weiß, Regenbogen bunt
+                const n = 6;
+                for (let i = n - 1; i >= 0; i--) {
+                    const laenge = 36 - i * 3.5;
+                    const w = 0.2 - i * 0.16;
+                    ctx.save();
+                    ctx.rotate(w);
+                    ctx.fillStyle = art === 'engel'
+                        ? (i % 2 ? '#ffffff' : '#eef2ff')
+                        : `hsl(${(i * 55 + t * 40) % 360}, 90%, 68%)`;
+                    ctx.strokeStyle = art === 'engel' ? '#7f8bb0' : 'rgba(80, 50, 110, 0.6)';
+                    ctx.lineWidth = 1.3;
+                    ctx.beginPath();
+                    ctx.ellipse(-laenge / 2, 0, laenge / 2, 5.5, 0, 0, Math.PI * 2);
+                    ctx.fill(); ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.fillStyle = art === 'engel' ? '#ffffff' : '#ffe9a8';
+                ctx.beginPath(); ctx.ellipse(-6, 0, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // wird von zeichneGlacierBild aufgerufen: links/oben/m = Lage des Bildes
+        function zeichneGlacierFluegel(pose, links, oben, m, t) {
+            const art = sichtbar('fluegel');
+            if (art === 'keine') return;
+            const p = SCHMUCK_PUNKTE[pose].ruecken;
+            zeichneFluegel(art, links + p[0] * m, oben + p[1] * m, art === 'fee' ? 1.1 : 1.35, t);
+        }
+        function zeichneGlacierSchmuck(pose, links, oben, m) {
+            const art = sichtbar('schmuck');
+            const p = SCHMUCK_PUNKTE[pose];
+            if (art === 'schleife') zeichneSchleife(links + p.schweif[0] * m, oben + p.schweif[1] * m, 0.62);
+            else if (art === 'blumen') zeichneBlumenkranz(links + p.kopf[0] * m, oben + p.kopf[1] * m, 0.62, p.kopf[2]);
+            else if (art === 'krone') {
+                ctx.save();
+                ctx.translate(links + p.kopf[0] * m, oben + p.kopf[1] * m - 3);
+                ctx.rotate(p.kopf[2]);
+                zeichneKrone(0, 0, 17);
+                ctx.restore();
+            }
+        }
+
+        function aktuelleSpur() {
+            return stallTeil('spur', sichtbar('spur'));
+        }
+
+        // ---- Stall-Bildschirm ----
+        let stallKategorie = 'maehne';
+        let stallWackeln = 0;
+        let stallMeldung = { text: '', zeit: 0 };
+
+        function stallOeffnen() {
+            stallAnprobe = null;
+            stallKategorie = 'maehne';
+            zustand = 'stall';
+        }
+        function stallVerlassen() {
+            stallAnprobe = null;
+            zustand = 'menue';
+        }
+        function stallKaufen(kat, teil) {
+            if (stall.sterne < teil.preis) return;
+            stall.sterne -= teil.preis;
+            stall.besitz.push(kat + ':' + teil.id);
+            stall.aktiv[kat] = teil.id;
+            stallAnprobe = null;
+            stallSpeichern();
+            Klang.spiele('rekord');
+            partikelExplosion(190, 210, 30, ['#ffe14d', '#ff8ac8', '#8ee8f2', '#ffffff'], 'stern', 260);
+            stallMeldung = { text: teil.name + ' gehört jetzt Glacier!', zeit: 2.2 };
+        }
+        function stallAnziehen(kat, teil) {
+            stall.aktiv[kat] = teil.id;
+            stallAnprobe = null;
+            stallSpeichern();
+            Klang.spiele('stern', 1.2);
+            partikelExplosion(190, 210, 14, ['#ffffff', '#ffe14d'], 'stern', 180);
+        }
+
+        function zeichneSternBetrag(text, x, y, groesse, farbe) {
+            konturText('★ ' + text, x, y, groesse + 'px Spielschrift, Arial', farbe || '#ffe14d', '#1e1638', 5);
+        }
+
+        function zeichneMusterFeld(kat, teil, x, y, b, h) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(x, y, b, h, 8);
+            ctx.clip();
+            if (teil.farbe === 'r' || teil.farben === 'r') {
+                const g = ctx.createLinearGradient(x, y, x + b, y);
+                for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${i * 60}, 90%, 65%)`);
+                ctx.fillStyle = g;
+                ctx.fillRect(x, y, b, h);
+            } else if (teil.farbe) {
+                ctx.fillStyle = teil.farbe;
+                ctx.fillRect(x, y, b, h);
+            } else if (teil.farben) {
+                ctx.fillStyle = '#2a2350';
+                ctx.fillRect(x, y, b, h);
+                for (let i = 0; i < 7; i++) {
+                    ctx.fillStyle = teil.farben[i % teil.farben.length];
+                    const px = x + 10 + i * (b - 20) / 6, py = y + h / 2 + Math.sin(i * 1.3 + spielRahmen * 0.08) * 6;
+                    if (teil.form === 'herz') zeichneHerz(px, py + 4, 10, true);
+                    else zeichneFunkeln(px, py, 2.6);
+                }
+            } else {
+                ctx.fillStyle = '#2a2350';
+                ctx.fillRect(x, y, b, h);
+                const mx = x + b / 2, my = y + h / 2 + 2;
+                if (teil.id === 'schleife') zeichneSchleife(mx, my - 2, 0.9);
+                else if (teil.id === 'blumen') zeichneBlumenkranz(mx, my - 4, 1.0, 0);
+                else if (teil.id === 'krone') zeichneKrone(mx, my, 26);
+                else if (kat === 'fluegel' && teil.id !== 'keine') zeichneFluegel(teil.id, mx + 16, my + 4, 0.55, spielRahmen / 60);
+                else {
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(mx, my, 10, 0, Math.PI * 2);
+                    ctx.moveTo(mx - 7, my + 7); ctx.lineTo(mx + 7, my - 7); ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        function zeichneStall() {
+            // eigene Partikel weiterlaufen lassen
+            for (let i = partikel.length - 1; i >= 0; i--) {
+                const p = partikel[i];
+                p.leben -= dt;
+                if (p.leben <= 0) { partikel.splice(i, 1); continue; }
+                p.vy += p.schwere * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+            }
+            if (stallMeldung.zeit > 0) stallMeldung.zeit -= dt;
+            if (stallWackeln > 0) stallWackeln -= dt;
+
+            ctx.fillStyle = 'rgba(14, 12, 34, 0.45)';
+            ctx.fillRect(0, 0, W, H);
+            konturText('Glaciers Stall', 190, 44, '32px Spielschrift, Arial', '#ffe08a', '#1e1638', 7);
+
+            // Glacier zur Anprobe
+            const schwebeY = 205 + Math.sin(spielRahmen * 0.05) * 6;
+            ctx.save();
+            ctx.translate(190, 0);
+            ctx.scale(2, 1);
+            zeichneBodenschatten(0, schwebeY + 52);
+            ctx.restore();
+            zeichneGrossesEinhorn(190, schwebeY, 2.05);
+
+            // Sparbüchse
+            const sx = stallWackeln > 0 ? Math.sin(stallWackeln * 50) * 5 : 0;
+            ctx.fillStyle = 'rgba(14, 12, 34, 0.55)';
+            ctx.beginPath(); ctx.roundRect(612 + sx, 10, 176, 44, 12); ctx.fill();
+            ctx.font = '13px Arial';
+            ctx.fillStyle = '#ffd6ef';
+            ctx.textAlign = 'left';
+            ctx.fillText('Sparbüchse', 624 + sx, 27);
+            ctx.textAlign = 'center';
+            zeichneSternBetrag(String(stall.sterne), 735 + sx, 44, 22, stallWackeln > 0 ? '#ff8a98' : '#ffe14d');
+
+            // Reiter
+            const kx0 = 372, kb = 68, ky = 64;
+            STALL_KATEGORIEN.forEach((k, i) => {
+                const x = kx0 + i * (kb + 2);
+                const an = k.id === stallKategorie;
+                ctx.fillStyle = an ? 'rgba(242, 199, 92, 0.95)' : 'rgba(40, 32, 84, 0.85)';
+                ctx.beginPath(); ctx.roundRect(x, ky, kb, 34, 9); ctx.fill();
+                ctx.strokeStyle = an ? '#fff1c4' : '#8a76c8';
+                ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = an ? '#3a2410' : '#f6ecd2';
+                ctx.font = '14px Spielschrift, Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(k.name, x + kb / 2, ky + 18);
+                ctx.textBaseline = 'alphabetic';
+                knoepfe.push({ x: x, y: ky - 4, b: kb, h: 42, aktion: () => { stallKategorie = k.id; stallAnprobe = null; } });
+            });
+
+            // Teile der Kategorie
+            const kat = STALL_KATEGORIEN.find(k => k.id === stallKategorie);
+            const fb = 98, fh = 92, fx0 = 374, fy0 = 108;
+            const gewaehlt = stallAnprobe && stallAnprobe.kat === kat.id ? stallAnprobe.id : stall.aktiv[kat.id];
+            kat.teile.forEach((teil, i) => {
+                const x = fx0 + (i % 4) * (fb + 6), y = fy0 + Math.floor(i / 4) * (fh + 6);
+                const besitzt = besitztTeil(kat.id, teil.id);
+                const traegt = stall.aktiv[kat.id] === teil.id;
+                const markiert = gewaehlt === teil.id;
+                ctx.fillStyle = markiert ? 'rgba(255, 240, 200, 0.25)' : 'rgba(30, 24, 66, 0.8)';
+                ctx.beginPath(); ctx.roundRect(x, y, fb, fh, 10); ctx.fill();
+                ctx.strokeStyle = markiert ? '#ffe14d' : (traegt ? '#8ee8f2' : 'rgba(150, 130, 210, 0.7)');
+                ctx.lineWidth = markiert ? 3 : 1.5;
+                ctx.stroke();
+                zeichneMusterFeld(kat.id, teil, x + 8, y + 8, fb - 16, 44);
+                if (!besitzt) {
+                    ctx.fillStyle = 'rgba(10, 8, 30, 0.35)';
+                    ctx.beginPath(); ctx.roundRect(x + 8, y + 8, fb - 16, 44, 8); ctx.fill();
+                }
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '13px Spielschrift, Arial';
+                ctx.fillText(teil.name, x + fb / 2, y + 68);
+                if (traegt) {
+                    ctx.fillStyle = '#8ee8f2';
+                    ctx.font = '12px Arial';
+                    ctx.fillText('trägt Glacier', x + fb / 2, y + 84);
+                } else if (besitzt) {
+                    ctx.fillStyle = '#c8f5c0';
+                    ctx.font = '12px Arial';
+                    ctx.fillText('gehört dir', x + fb / 2, y + 84);
+                } else {
+                    ctx.font = '13px Spielschrift, Arial';
+                    ctx.fillStyle = stall.sterne >= teil.preis ? '#ffe14d' : '#b8a8d8';
+                    ctx.fillText('★ ' + teil.preis, x + fb / 2, y + 85);
+                }
+                knoepfe.push({ x: x, y: y, b: fb, h: fh, aktion: () => {
+                    stallAnprobe = { kat: kat.id, id: teil.id };
+                }});
+            });
+
+            // Aktionsknopf
+            zeichneKnopf('Zurück', 24, 334, 150, '#ffb8dc', stallVerlassen, 50);
+            if (stallAnprobe && stallAnprobe.kat === kat.id && stall.aktiv[kat.id] !== stallAnprobe.id) {
+                const teil = stallTeil(kat.id, stallAnprobe.id);
+                if (besitztTeil(kat.id, teil.id)) {
+                    zeichneKnopf('Anziehen', 470, 334, 240, '#ffdf00', () => stallAnziehen(kat.id, teil), 50);
+                } else if (stall.sterne >= teil.preis) {
+                    zeichneKnopf('Kaufen für ★ ' + teil.preis, 470, 334, 240, '#ffdf00', () => stallKaufen(kat.id, teil), 50);
+                } else {
+                    zeichneKnopf('Noch ' + (teil.preis - stall.sterne) + ' ★ sammeln', 450, 334, 280, '#8ee8f2', () => {
+                        stallWackeln = 0.4;
+                        stallMeldung = { text: 'Flieg los und sammle mehr Sterne!', zeit: 2 };
+                    }, 50);
+                }
+            } else {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                ctx.font = '15px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('Tippe etwas an, um es Glacier anzuprobieren.', 580, 364);
+            }
+
+            zeichnePartikel();
+            if (stallMeldung.zeit > 0) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, stallMeldung.zeit);
+                konturText(stallMeldung.text, 190, 88, '19px Spielschrift, Arial', '#ffffff', '#1e1638', 5);
+                ctx.restore();
             }
         }
 
@@ -2747,15 +3246,17 @@
             while (spurTimer > 0.028) {
                 spurTimer -= 0.028;
                 const kraft = unverwundbarTimer > 0;
-                const farbe = kraft
+                const spur = aktuelleSpur();
+                const farbe = (kraft || spur.farben === 'r')
                     ? `hsl(${(spielRahmen * 6 + Math.random() * 60) % 360}, 100%, 72%)`
-                    : ['#ffffff', '#ffd6ef', '#d8c8ff', '#c8f0ff'][Math.floor(Math.random() * 4)];
+                    : spur.farben[Math.floor(Math.random() * spur.farben.length)];
+                const herzchen = !kraft && spur.form === 'herz';
                 neuesPartikel({
                     x: einhorn.x + 4 + Math.random() * 6,
                     y: einhorn.y + 24 + Math.random() * 12,
                     vx: -150 - Math.random() * 60, vy: (Math.random() - 0.5) * 30,
                     leben: kraft ? 0.7 : 0.45, max: kraft ? 0.7 : 0.45,
-                    farbe: farbe, r: kraft ? 2.6 : 1.8, form: 'stern', schwere: 0
+                    farbe: farbe, r: kraft ? 2.6 : (herzchen ? 2.2 : 1.8), form: herzchen ? 'herz' : 'stern', schwere: 0
                 });
             }
 
@@ -3379,6 +3880,16 @@
             return m + ':' + String(s).padStart(2, '0');
         }
 
+        function zeichneSparZeile(y) {
+            if (letzteSparSterne <= 0) return;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.font = '15px Spielschrift, Arial';
+            ctx.fillStyle = '#8ee8f2';
+            ctx.fillText('+' + letzteSparSterne + ' ★ in Glaciers Sparbüchse (jetzt ' + stall.sterne + ')', W / 2, y);
+            ctx.restore();
+        }
+
         function zeichneErgebnisZeile(y) {
             ctx.save();
             ctx.textAlign = 'center';
@@ -3422,12 +3933,13 @@
             zeichneGrossesEinhorn(215, schwebeY, 2.3);
 
             const kx = 465, kb = 280;
-            zeichneKnopf('Spiel beginnen', kx, 130, kb, '#ffdf00', spielStarten);
-            zeichneKnopf('Bestenliste', kx, 198, kb, '#8ee8f2', () => { zustand = 'bestenliste'; });
-            zeichneKnopf('Beenden', kx, 266, kb, '#ffb8dc', appBeenden);
+            zeichneKnopf('Spiel beginnen', kx, 118, kb, '#ffdf00', spielStarten, 48);
+            zeichneKnopf('Glaciers Stall', kx, 174, kb, '#8ee8f2', stallOeffnen, 48);
+            zeichneKnopf('Bestenliste', kx, 230, kb, '#8ee8f2', () => { zustand = 'bestenliste'; }, 48);
+            zeichneKnopf('Beenden', kx, 286, kb, '#ffb8dc', appBeenden, 48);
 
             if (bestenliste.length > 0) {
-                konturText('Rekord: ' + bestenliste[0].sterne + ' Sterne', kx + kb / 2, 350,
+                konturText('Rekord: ' + bestenliste[0].sterne + ' Sterne', kx + kb / 2, 362,
                     '18px Spielschrift, Arial', '#ffe14d', '#1e1638', 5);
             }
             ctx.save();
@@ -3516,6 +4028,7 @@
             ctx.fillText('Glacier und Johanni müssen sich kurz ausruhen.', W / 2, 155);
             ctx.fillText('Ihr hattet ' + score + ' Sterne und habt Level ' + level + ' erreicht!', W / 2, 185);
             zeichneErgebnisZeile(225);
+            zeichneSparZeile(250);
 
             if (performance.now() >= eingabeGesperrtBis) {
                 zeichneKnopf('Nochmal fliegen!', W / 2 - 290, 262, 270, '#ffdf00', spielStarten);
@@ -3534,6 +4047,7 @@
             ctx.fillText('Du hast den Drachenkönig besiegt und den Himmel gerettet. Du bist eine Heldin!', W / 2, 145);
             ctx.fillText('Deine Zeit: ' + formatZeit(spielZeit), W / 2, 178);
             zeichneErgebnisZeile(220);
+            zeichneSparZeile(246);
 
             if (performance.now() >= eingabeGesperrtBis) {
                 zeichneKnopf('Nochmal spielen', W / 2 - 290, 262, 270, '#00ffcc', spielStarten);
@@ -3574,7 +4088,7 @@
             // Welttempo: im Spiel so schnell wie Wolken & Sterne (Vordergrund klebt am Boden),
             // in den Menüs gemütlicher Schritt, sonst Stillstand
             if (zustand === 'spiel') weltTempo = trollKoenig ? 0 : (140 + level * 25) * (bossPhase ? 0.7 : 1);
-            else if (zustand === 'menue' || zustand === 'bestenliste' || zustand === 'tschuess') weltTempo = 45;
+            else if (zustand === 'menue' || zustand === 'bestenliste' || zustand === 'tschuess' || zustand === 'stall') weltTempo = 45;
             else weltTempo = 0;
             weltPosition += weltTempo * dt;
 
@@ -3708,6 +4222,7 @@
 
             if (zustand === 'menue') zeichneHauptmenue();
             else if (zustand === 'bestenliste') zeichneBestenliste();
+            else if (zustand === 'stall') zeichneStall();
             else if (zustand === 'gameover') zeichneGameOver();
             else if (zustand === 'sieg') zeichneSieg();
             else if (zustand === 'tschuess') zeichneTschuess();
